@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Territory tracker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234fb3e8'/%3E%3Cpath d='M8 17l6 6L25 10' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="gate" hidden>
+  <div class="card">
+    <h1>Territory tracker</h1>
+    <p id="gmsg">Open your personal link once on this phone or computer, and it will remember you from then on.</p>
+    <form id="gform">
+      <label for="glink">Or paste your personal link here</label>
+      <div class="row"><input id="glink" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn solid">Open</button></div>
+    </form>
+  </div>
+</section>
+
+<div id="app" hidden>
+<header><div class="wrap">
+  <div class="top">
+    <h1>Territory tracker</h1>
+    <div class="me"><span class="av" id="meAv"></span><span><b id="meName"></b><span id="meRole"></span></span>
+      <button class="btn" id="links" hidden>Links</button><button class="btn" id="out">Log out</button></div>
+  </div>
+  <p class="sub">Tap the box to mark a territory done. Underlined names show their split.</p>
+  <div class="hero">
+    <div><div class="big"><span id="pct">0%</span> <small id="ofall"></small></div><div class="bar"><i id="barAll"></i></div></div>
+    <div class="stats"><div><b id="sLeft">0</b><span>left to do</span></div><div><b id="sAddr">0</b><span>addresses done</span></div><div><b id="sBld">0</b><span>buildings done</span></div></div>
+  </div>
+  <div class="team" id="team"></div>
+  <div id="live" role="status"></div>
+</div></header>
+
+<div class="tools"><div class="wrap">
+  <input id="q" type="search" placeholder="Search territory, like Fram-23" aria-label="Search territories">
+  <div class="chips" id="flt">
+    <button class="chip" data-f="all" aria-pressed="true">All</button>
+    <button class="chip" data-f="todo" aria-pressed="false">Not done</button>
+    <button class="chip" data-f="done" aria-pressed="false">Done</button>
+    <button class="chip" data-f="bld" aria-pressed="false">Buildings</button>
+    <button class="chip" data-f="mine" aria-pressed="false">Assigned to me</button>
+    <button class="chip" data-f="un" aria-pressed="false" id="fUn">Not assigned</button>
+    <button class="chip" id="mapAll">Splits map</button>
+  </div>
+  <div class="towns" id="towns"></div>
+</div></div>
+
+<main class="wrap" id="list"></main>
+<p class="empty" id="none" hidden>No territories match.</p>
+<footer class="wrap">Underlined names and the Splits map button show the proposed splits. Address counts come from the territory export. "Building" means at least 75% of a territory's addresses are in buildings with 5 or more units.</footer>
+</div>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-label="Territory splits"><div class="pane">
+  <div class="bar2"><b>Territory splits</b><button class="btn" data-close>Close</button></div>
+  <div class="split">
+    <aside><input id="sq" type="search" placeholder="Find a territory" aria-label="Find a territory"><div id="slist"></div></aside>
+    <section>
+      <div class="shead"><div><h2 id="tn"></h2><div class="ssub" id="ts"></div></div>
+        <div class="nav"><button class="btn" id="all">All territories</button><button class="btn" id="prev">Previous</button><button class="btn" id="next">Next</button></div></div>
+      <div id="warn"></div>
+      <div id="map"></div>
+      <p class="note" id="note"></p>
+      <div class="pieces" id="pieces"></div>
+    </section>
+  </div>
+</div></div>
+
+<div class="ov" id="lk" role="dialog" aria-modal="true" aria-label="Personal links"><div class="pane small">
+  <div class="bar2"><b>Personal links</b><button class="btn" data-close>Close</button></div>
+  <div class="lbody"><p>Each person has one personal link. Making a new one stops their old link from working right away, on every device.</p><div id="llist"></div></div>
+</div></div>
+
+<div id="toast" role="status"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
