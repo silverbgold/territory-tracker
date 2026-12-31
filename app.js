@@ -5,6 +5,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   let key = '', me = null, members = [], T = [], byId = {}, pieces = {}, S = { rev: 0, assign: {}, done: {} };
+  let base = S; const waiting = new Set(); // what the database last said, and taps still being saved
   let filterBy = 'all', town = '', saving = 0, version = 0;
 
   const store = {
@@ -20,7 +21,7 @@
       method: 'POST', headers: { apikey: CONFIG.key, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_key: key, ...args }) });
     const body = await r.json().catch(() => null);
-    if (!r.ok) throw Object.assign(new Error((body && body.message) || 'HTTP ' + r.status), { detail: body && body.details });
+    if (!r.ok) throw Object.assign(new Error((body && body.message) || 'HTTP ' + r.status), { detail: body && body.details, status: r.status });
     return body;
   }
   const unpack = b64 => new Response(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
@@ -89,14 +90,23 @@
     overseer_only: () => 'Only the territory overseer can assign territories.',
     bad_link: () => 'Your link was replaced. Ask the territory overseer for your new one.',
   };
+  // What people see is always the database's answer plus their own taps that are still saving,
+  // so a tap that fails can never leave a checkmark behind.
+  function compose() { S = { rev: base.rev, assign: { ...base.assign }, done: { ...base.done } }; for (const change of waiting) change(S); }
+  const failed = e => PROBLEM[e.message] ? PROBLEM[e.message](e) : e.status
+    ? 'That did not save. The problem is with the site, not your phone or connection. Please tell the territory overseer.'
+    : 'That did not save. Check your connection and try again.';
   async function save(fn, args, cell, change) {
-    const before = S; S = { ...S, assign: { ...S.assign }, done: { ...S.done } }; change(S); paint();
+    waiting.add(change); compose(); paint();
     cell.firstElementChild.classList.add('busy'); saving++; version++;
-    try { const s = await call(fn, args); if (s.rev >= S.rev) S = s; live('Saved. Everyone sees the same list.'); }
-    catch (e) {
-      S = before; if (e.message === 'bad_link') return forget(PROBLEM.bad_link());
-      toast((PROBLEM[e.message] || (() => 'That did not save. Check your connection and try again.'))(e));
-    } finally { saving--; cell.firstElementChild.classList.remove('busy'); if (me) paint(); }
+    let error = null;
+    try { const s = await call(fn, args); if (s.rev >= base.rev) base = s; live('Saved. Everyone sees the same list.'); }
+    catch (e) { error = e; }
+    waiting.delete(change); saving--; cell.firstElementChild.classList.remove('busy');
+    if (!me) return;
+    if (error && error.message === 'bad_link') return forget(PROBLEM.bad_link());
+    if (error) { base = { ...base, rev: 0 }; toast(failed(error)); } // ask for the full list again
+    compose(); paint(); if (error) refresh();
   }
 
   function forget(text) { store.set(''); key = ''; me = null; for (const o of document.querySelectorAll('.ov')) o.classList.remove('open'); gate(text); }
@@ -105,9 +115,9 @@
     if (!me || saving || document.hidden) return;
     const v = version;
     try {
-      const s = await call('tracker_state', { p_rev: S.rev });
+      const s = await call('tracker_state', { p_rev: base.rev });
       if (v !== version || saving) return; // something was saved while this was on its way
-      if (s) { S = s; paint(); }
+      if (s) { base = s; compose(); paint(); }
       live('Live. Everyone sees the same list.');
     } catch (e) { if (e.message === 'bad_link') forget(PROBLEM.bad_link()); else live('Offline. Your last view is shown and new changes will not save until you reconnect.', true); }
   }
@@ -117,7 +127,7 @@
     try {
       const d = await call('tracker_load', {});
       const [splits, lines] = await Promise.all([unpack(d.files.splits), unpack(d.files.borders)]);
-      members = d.members; me = members.find(m => m.name === d.me); T = d.territories; S = d.state;
+      members = d.members; me = members.find(m => m.name === d.me); T = d.territories; base = d.state; compose();
       byId = Object.fromEntries(T.map(t => [t.i, t])); pieces = Object.fromEntries(splits.map(x => [SplitMap.slug(x.t), x.p.map(p => p.c)]));
       SplitMap.load(splits, lines, d.files.mapbox);
     } catch (e) {
